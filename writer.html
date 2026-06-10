@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quill — Distraction-Free Writing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300;1,400&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Nunito:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-page: #F5EFE3;
+    --bg-toolbar: #EDE5D4;
+    --bg-doc: #FBF7EE;
+    --bg-doc-hover: #FFFDF8;
+    --border: #D4C9B0;
+    --border-light: #E8DFCB;
+    --text-primary: #2C2418;
+    --text-secondary: #6B5C44;
+    --text-muted: #9C8A6E;
+    --accent: #8B5E3C;
+    --accent-light: #C49A6C;
+    --accent-bg: #EDD9C4;
+    --btn-hover: #E0D5C1;
+    --shadow: rgba(44,36,24,0.1);
+    --highlight: #F5E3C0;
+    --error-line: #D45A5A;
+    --warning-line: #C49A3C;
+    --toolbar-h: 52px;
+    --statusbar-h: 28px;
+    --doc-width: 720px;
+    --font-ui: 'Nunito', sans-serif;
+    --transition: 0.2s ease;
+  }
+  .dark {
+    --bg-page: #1A1612;
+    --bg-toolbar: #221E18;
+    --bg-doc: #252119;
+    --bg-doc-hover: #2A261E;
+    --border: #3D3628;
+    --border-light: #302B20;
+    --text-primary: #EDE5D4;
+    --text-secondary: #B8A88A;
+    --text-muted: #7A6D58;
+    --accent: #C49A6C;
+    --accent-light: #8B5E3C;
+    --accent-bg: #3A2E1E;
+    --btn-hover: #2E2820;
+    --shadow: rgba(0,0,0,0.3);
+    --highlight: #3A2E1A;
+    --error-line: #E07070;
+    --warning-line: #D4A840;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: var(--font-ui);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    transition: background var(--transition), color var(--transition);
+    overflow: hidden;
+  }
+
+  /* ---- LAYOUT ---- */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ---- TOOLBAR ---- */
+  #toolbar {
+    height: var(--toolbar-h);
+    background: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 4px;
+    flex-shrink: 0;
+    transition: background var(--transition), border-color var(--transition), opacity 0.3s, transform 0.3s;
+    position: relative;
+    z-index: 10;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  #toolbar.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-8px);
+  }
+
+  .tb-group {
+    display: flex; align-items: center; gap: 2px;
+  }
+  .tb-divider {
+    width: 1px; height: 24px; background: var(--border); margin: 0 6px; flex-shrink: 0;
+  }
+  .tb-spacer { flex: 1; }
+
+  .tb-btn {
+    height: 32px;
+    min-width: 32px;
+    padding: 0 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: var(--font-ui);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    transition: background var(--transition), color var(--transition);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tb-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
+  .tb-btn.active { background: var(--accent-bg); color: var(--accent); }
+  .tb-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .tb-select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-doc);
+    color: var(--text-primary);
+    border-radius: 6px;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+    outline: none;
+    flex-shrink: 0;
+  }
+  .tb-select:focus { border-color: var(--accent-light); }
+
+  #font-select { width: 150px; }
+  #size-select { width: 64px; }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  /* ---- COLOR PICKER ---- */
+  .color-btn-wrap { position: relative; }
+  .color-swatch {
+    width: 20px; height: 4px; border-radius: 2px; background: #2C2418; margin-top: 2px;
+  }
+  .color-popup {
+    position: absolute; top: 38px; left: 0;
+    background: var(--bg-doc);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    display: none;
+    grid-template-columns: repeat(8, 22px);
+    gap: 5px;
+    box-shadow: 0 4px 20px var(--shadow);
+    z-index: 100;
+  }
+  .color-popup.open { display: grid; }
+  .color-dot {
+    width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .color-dot:hover { transform: scale(1.15); }
+  .color-dot.selected { border-color: var(--text-primary); }
+
+  /* ---- SCROLL AREA ---- */
+  #scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 32px;
+    background: var(--bg-page);
+    transition: background var(--transition);
+  }
+  #scroll-area::-webkit-scrollbar { width: 6px; }
+  #scroll-area::-webkit-scrollbar-track { background: transparent; }
+  #scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ---- DOCUMENT ---- */
+  #doc-container {
+    width: 100%;
+    max-width: var(--doc-width);
+    min-height: calc(100vh - var(--toolbar-h) - var(--statusbar-h) - 96px);
+  }
+
+  #doc-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 600;
+    color: var(--text-primary);
+    border: none;
+    background: transparent;
+    width: 100%;
+    outline: none;
+    margin-bottom: 8px;
+    caret-color: var(--accent);
+    transition: color var(--transition);
+    line-height: 1.3;
+  }
+  #doc-title::placeholder { color: var(--text-muted); }
+
+  #doc-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border-light);
+    font-family: var(--font-ui);
+    transition: color var(--transition), border-color var(--transition);
+  }
+
+  #editor {
+    min-height: 480px;
+    outline: none;
+    font-size: 17px;
+    line-height: 1.85;
+    color: var(--text-primary);
+    caret-color: var(--accent);
+    word-break: break-word;
+    transition: color var(--transition);
+    position: relative;
+  }
+  #editor:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+    pointer-events: none;
+    font-style: italic;
+  }
+  #editor p { margin-bottom: 1em; }
+  #editor h1 { font-size: 2em; font-weight: 600; margin: 1.2em 0 0.4em; }
+  #editor h2 { font-size: 1.5em; font-weight: 600; margin: 1em 0 0.4em; }
+  #editor h3 { font-size: 1.2em; font-weight: 600; margin: 0.8em 0 0.3em; }
+  #editor blockquote {
+    border-left: 3px solid var(--accent-light);
+    padding-left: 1.2em;
+    margin: 1em 0;
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+  #editor ul, #editor ol { padding-left: 1.6em; margin-bottom: 1em; }
+  #editor li { margin-bottom: 0.3em; }
+  #editor a { color: var(--accent); text-decoration: underline; text-decoration-style: dotted; }
+  #editor ::selection { background: var(--highlight); }
+  #editor mark { background: var(--highlight); border-radius: 2px; }
+
+  /* spell/grammar underlines */
+  .spell-error { text-decoration: underline wavy var(--error-line); }
+  .grammar-error { text-decoration: underline wavy var(--warning-line); }
+
+  /* ---- STATUS BAR ---- */
+  #statusbar {
+    height: var(--statusbar-h);
+    background: var(--bg-toolbar);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    flex-shrink: 0;
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+  }
+  #statusbar .stat { display: flex; align-items: center; gap: 4px; }
+  #statusbar .stat svg { width: 12px; height: 12px; opacity: 0.6; }
+  .stat-divider { width: 1px; height: 12px; background: var(--border); }
+  #save-status { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  #save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-light); }
+  #save-dot.saved { background: #7AAF6A; }
+
+  /* ---- FOCUS MODE ---- */
+  body.focus-mode #toolbar { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+  body.focus-mode:hover #toolbar,
+  body.focus-mode #toolbar:hover {
+    opacity: 1; pointer-events: all; transform: none;
+  }
+  body.focus-mode #scroll-area { padding-top: 80px; }
+
+  /* ---- MODALS ---- */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg-doc);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    min-width: 340px;
+    max-width: 440px;
+    box-shadow: 0 8px 40px var(--shadow);
+  }
+  .modal h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+  }
+  .modal-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .modal-row label { font-size: 12px; color: var(--text-muted); font-family: var(--font-ui); }
+  .modal-input {
+    height: 36px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--bg-page); color: var(--text-primary);
+    font-family: var(--font-ui); font-size: 14px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .modal-input:focus { border-color: var(--accent-light); }
+  .modal-range { width: 100%; accent-color: var(--accent); }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .modal-btn {
+    height: 34px; padding: 0 16px; border-radius: 7px; border: none; cursor: pointer;
+    font-family: var(--font-ui); font-size: 13px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .modal-btn.primary { background: var(--accent); color: #FBF7EE; }
+  .modal-btn.primary:hover { background: var(--accent-light); }
+  .modal-btn.secondary { background: var(--btn-hover); color: var(--text-primary); border: 1px solid var(--border); }
+  .modal-btn.secondary:hover { background: var(--border); }
+
+  /* find-replace highlights */
+  .find-highlight { background: #F5E3A0; border-radius: 2px; }
+  .find-current { background: #F5B340; border-radius: 2px; }
+
+  /* ---- CONTEXT MENU ---- */
+  #ctx-menu {
+    position: fixed; display: none;
+    background: var(--bg-doc); border: 1px solid var(--border);
+    border-radius: 10px; padding: 4px;
+    box-shadow: 0 4px 20px var(--shadow);
+    z-index: 300; min-width: 160px;
+  }
+  #ctx-menu.open { display: block; }
+  .ctx-item {
+    padding: 7px 12px; font-size: 13px; color: var(--text-primary);
+    border-radius: 7px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-ui);
+    transition: background 0.1s;
+  }
+  .ctx-item:hover { background: var(--btn-hover); }
+  .ctx-sep { height: 1px; background: var(--border); margin: 3px 6px; }
+
+  /* ---- NOTIFICATION ---- */
+  #notif {
+    position: fixed; bottom: 44px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text-primary); color: var(--bg-doc);
+    padding: 8px 18px; border-radius: 20px; font-size: 13px;
+    font-family: var(--font-ui); pointer-events: none; opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 400;
+  }
+  #notif.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---- TYPEWRITER MODE ---- */
+  body.typewriter #scroll-area { align-items: center; }
+  body.typewriter #doc-container { margin-top: calc(40vh - 80px); }
+
+  /* ---- PRINT ---- */
+  @media print {
+    #toolbar, #statusbar { display: none !important; }
+    #scroll-area { padding: 0; overflow: visible; }
+    #doc-container { max-width: 100%; }
+  }
+
+  /* ---- RESPONSIVE ---- */
+  @media (max-width: 720px) {
+    #font-select { width: 110px; }
+    #size-select { width: 54px; }
+    .logo { display: none; }
+    #doc-width-label { display: none; }
+  }
+
+  /* slider under toolbar */
+  #line-height-label, #doc-width-label { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOOLBAR -->
+  <div id="toolbar">
+    <span class="logo">Quill</span>
+    <div class="tb-divider"></div>
+
+    <!-- History -->
+    <div class="tb-group">
+      <button class="tb-btn" id="btn-undo" title="Undo (Ctrl+Z)" onclick="document.execCommand('undo')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h10a5 5 0 0 1 0 10H8"/><polyline points="3 10 7 6 3 2"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-redo" title="Redo (Ctrl+Y)" onclick="document.execCommand('redo')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10H11a5 5 0 0 0 0 10h5"/><polyline points="21 10 17 6 21 2"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <!-- Font family -->
+    <select class="tb-select" id="font-select" title="Font family" onchange="applyFont(this.value)">
+      <option value="'Lora', serif">Lora</option>
+      <option value="'Merriweather', serif">Merriweather</option>
+      <option value="'Playfair Display', serif">Playfair Display</option>
+      <option value="'EB Garamond', serif">EB Garamond</option>
+      <option value="'Crimson Text', serif">Crimson Text</option>
+      <option value="'Source Serif 4', serif">Source Serif 4</option>
+      <option value="'IBM Plex Mono', monospace">IBM Plex Mono</option>
+      <option value="Georgia, serif">Georgia</option>
+    </select>
+
+    <!-- Font size -->
+    <select class="tb-select" id="size-select" title="Font size" onchange="applyFontSize(this.value)">
+      <option value="14">14</option>
+      <option value="15">15</option>
+      <option value="16">16</option>
+      <option value="17" selected>17</option>
+      <option value="18">18</option>
+      <option value="20">20</option>
+      <option value="22">22</option>
+      <option value="24">24</option>
+      <option value="28">28</option>
+    </select>
+
+    <div class="tb-divider"></div>
+
+    <!-- Format -->
+    <div class="tb-group">
+      <button class="tb-btn" id="btn-bold" title="Bold (Ctrl+B)" onclick="fmt('bold')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-italic" title="Italic (Ctrl+I)" onclick="fmt('italic')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-underline" title="Underline (Ctrl+U)" onclick="fmt('underline')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a6 6 0 0 0 12 0V3"/><line x1="4" y1="21" x2="20" y2="21"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-strike" title="Strikethrough" onclick="fmt('strikeThrough')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><path d="M16 6C16 6 14.5 4 12 4C9.5 4 8 5.5 8 7C8 9 10 10 12 10"/><path d="M8 18C8 18 9.5 20 12 20C14.5 20 16 18.5 16 17C16 15 14 14 12 14"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-highlight" title="Highlight" onclick="fmt('hiliteColor','#F5E3C0')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l-6 6v3h3l6-6"/><path d="M22 2L2 22"/><path d="M15 5L9 11"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <!-- Text color -->
+    <div class="tb-group color-btn-wrap" id="color-wrap">
+      <button class="tb-btn" title="Text color" onclick="toggleColorPicker()" style="flex-direction:column; gap:2px; padding: 4px 6px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9m-12 12H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+        <div class="color-swatch" id="active-swatch"></div>
+      </button>
+      <div class="color-popup" id="color-popup"></div>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <!-- Paragraph / Align -->
+    <div class="tb-group">
+      <select class="tb-select" id="para-select" style="width:120px;" onchange="applyPara(this.value)">
+        <option value="p">Paragraph</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+        <option value="blockquote">Blockquote</option>
+        <option value="pre">Monospace</option>
+      </select>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <div class="tb-group">
+      <button class="tb-btn" title="Align Left" onclick="fmt('justifyLeft')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
+      </button>
+      <button class="tb-btn" title="Align Center" onclick="fmt('justifyCenter')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="10" x2="6" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="18" y1="18" x2="6" y2="18"/></svg>
+      </button>
+      <button class="tb-btn" title="Align Right" onclick="fmt('justifyRight')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="10" x2="7" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="7" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <!-- Lists -->
+    <div class="tb-group">
+      <button class="tb-btn" title="Bullet List" onclick="fmt('insertUnorderedList')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+      </button>
+      <button class="tb-btn" title="Numbered List" onclick="fmt('insertOrderedList')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1.5"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-divider"></div>
+
+    <!-- Tools -->
+    <div class="tb-group">
+      <button class="tb-btn" title="Find & Replace (Ctrl+H)" onclick="openFindReplace()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <button class="tb-btn" title="Word Goal" onclick="openGoalModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-spacer"></div>
+
+    <!-- Right side -->
+    <div class="tb-group">
+      <button class="tb-btn" id="btn-spellcheck" title="Spell/Grammar check" onclick="toggleSpellcheck()" style="gap:4px; font-size:12px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+        ABC
+      </button>
+      <button class="tb-btn" id="btn-focus" title="Focus Mode (F11)" onclick="toggleFocusMode()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-typewriter" title="Typewriter Mode" onclick="toggleTypewriter()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="6" y1="9" x2="6" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="9" y1="9" x2="9" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="12" y1="9" x2="12" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="15" y1="9" x2="15" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="18" y1="9" x2="18" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tb-btn" id="btn-dark" title="Dark Mode" onclick="toggleDark()">
+        <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <button class="tb-btn" title="Export" onclick="openExport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- SCROLL AREA -->
+  <div id="scroll-area">
+    <div id="doc-container">
+      <input id="doc-title" placeholder="Untitled Document" type="text" autocomplete="off" spellcheck="false">
+      <div id="doc-meta"><span id="meta-date"></span> &nbsp;·&nbsp; <span id="meta-saves">Never saved</span></div>
+      <div id="editor" contenteditable="true" spellcheck="false"
+           data-placeholder="Begin writing…"></div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <div class="stat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span id="stat-words">0 words</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span id="stat-chars">0 chars</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span id="stat-read">0 min read</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat" id="stat-goal-wrap" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+      <span id="stat-goal">Goal: 0/0</span>
+    </div>
+    <div id="save-status">
+      <div id="save-dot"></div>
+      <span id="save-label">Unsaved</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- FIND & REPLACE MODAL -->
+<div class="modal-overlay" id="find-modal">
+  <div class="modal" style="min-width:380px;">
+    <h3>Find &amp; Replace</h3>
+    <div class="modal-row">
+      <label>Find</label>
+      <input class="modal-input" id="find-input" placeholder="Search text…" type="text">
+    </div>
+    <div class="modal-row">
+      <label>Replace with</label>
+      <input class="modal-input" id="replace-input" placeholder="Replacement…" type="text">
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn secondary" onclick="closeFindReplace()">Close</button>
+      <button class="modal-btn secondary" onclick="replaceOne()">Replace</button>
+      <button class="modal-btn primary" onclick="replaceAll()">Replace All</button>
+    </div>
+  </div>
+</div>
+
+<!-- WORD GOAL MODAL -->
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal">
+    <h3>Set Word Goal</h3>
+    <div class="modal-row">
+      <label>Target words</label>
+      <input class="modal-input" id="goal-input" type="number" min="0" max="1000000" value="1000" placeholder="e.g. 1000">
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn secondary" onclick="document.getElementById('goal-modal').classList.remove('open')">Cancel</button>
+      <button class="modal-btn primary" onclick="saveGoal()">Set Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <h3>Export Document</h3>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:4px;">
+      <button class="modal-btn secondary" style="justify-content:flex-start; height:42px; text-align:left;" onclick="exportTxt()">📄 &nbsp; Plain Text (.txt)</button>
+      <button class="modal-btn secondary" style="justify-content:flex-start; height:42px;" onclick="exportHtml()">🌐 &nbsp; HTML (.html)</button>
+      <button class="modal-btn secondary" style="justify-content:flex-start; height:42px;" onclick="exportMd()">📝 &nbsp; Markdown (.md)</button>
+      <button class="modal-btn secondary" style="justify-content:flex-start; height:42px;" onclick="window.print()">🖨️ &nbsp; Print / Save as PDF</button>
+    </div>
+    <div class="modal-btns" style="margin-top:12px;">
+      <button class="modal-btn secondary" onclick="document.getElementById('export-modal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu">
+  <div class="ctx-item" onclick="fmt('bold')"><b>B</b> Bold</div>
+  <div class="ctx-item" onclick="fmt('italic')"><i>I</i> Italic</div>
+  <div class="ctx-item" onclick="fmt('underline')"><u>U</u> Underline</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="fmt('hiliteColor','#F5E3C0')">✏️ Highlight</div>
+  <div class="ctx-item" onclick="document.execCommand('copy')">📋 Copy</div>
+  <div class="ctx-item" onclick="document.execCommand('cut')">✂️ Cut</div>
+</div>
+
+<!-- NOTIFICATION -->
+<div id="notif"></div>
+
+<script>
+// ---- STATE ----
+let isDark = false;
+let spellcheckOn = true;
+let focusMode = false;
+let typewriterMode = false;
+let wordGoal = 0;
+let saveTimer = null;
+let currentColor = '#2C2418';
+let currentFont = "'Lora', serif";
+
+// ---- INIT ----
+const editor = document.getElementById('editor');
+const title = document.getElementById('doc-title');
+
+// Apply initial font
+editor.style.fontFamily = currentFont;
+
+// Date
+const now = new Date();
+document.getElementById('meta-date').textContent = now.toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+
+// Load saved
+try {
+  const saved = localStorage.getItem('quill-doc');
+  if (saved) {
+    const d = JSON.parse(saved);
+    if (d.title) title.value = d.title;
+    if (d.content) editor.innerHTML = d.content;
+    if (d.font) { currentFont = d.font; editor.style.fontFamily = d.font; document.getElementById('font-select').value = d.font; }
+    if (d.size) { editor.style.fontSize = d.size + 'px'; document.getElementById('size-select').value = d.size; }
+    if (d.dark) { isDark = true; document.documentElement.classList.add('dark'); toggleDarkIcons(); }
+    if (d.goal) { wordGoal = d.goal; updateGoalDisplay(); }
+    if (d.color) { currentColor = d.color; }
+    document.getElementById('save-label').textContent = 'Restored';
+  }
+} catch(e) {}
+
+updateStats();
+
+// Color palette
+const colors = [
+  '#2C2418','#6B5C44','#9C8A6E','#C49A6C','#8B5E3C','#A0522D',
+  '#D45A5A','#E07070','#C49A3C','#7AAF6A','#3A7AC9','#6B5EA8',
+  '#888','#B8A88A','#E8DFCB','#FBF7EE',
+  '#1A1612','#3D3628','#4A3728','#222','#444','#666','#999','#CCC'
+];
+const colorPopup = document.getElementById('color-popup');
+colors.forEach(c => {
+  const d = document.createElement('div');
+  d.className = 'color-dot';
+  d.style.background = c;
+  d.style.border = c === '#FBF7EE' || c === '#E8DFCB' || c === '#CCC' ? '1.5px solid #ccc' : '2px solid transparent';
+  d.onclick = () => applyColor(c);
+  colorPopup.appendChild(d);
+});
+updateSwatch();
+
+// ---- EDITOR EVENTS ----
+editor.addEventListener('input', onInput);
+editor.addEventListener('keydown', onKeydown);
+title.addEventListener('input', scheduleSave);
+
+function onInput() {
+  updateStats();
+  scheduleSave();
+  if (spellcheckOn) scheduleSpellCheck();
+}
+
+function onKeydown(e) {
+  // Smart quotes
+  if (e.key === '"') {
+    e.preventDefault();
+    const sel = window.getSelection();
+    const before = getCharBefore(sel);
+    const quote = (!before || /\s/.test(before)) ? '\u201C' : '\u201D';
+    document.execCommand('insertText', false, quote);
+    return;
+  }
+  if (e.key === "'") {
+    e.preventDefault();
+    const sel = window.getSelection();
+    const before = getCharBefore(sel);
+    const quote = (!before || /\s/.test(before)) ? '\u2018' : '\u2019';
+    document.execCommand('insertText', false, quote);
+    return;
+  }
+  // Em dash on double hyphen
+  if (e.key === '-') {
+    const sel = window.getSelection();
+    if (sel.rangeCount) {
+      const r = sel.getRangeAt(0);
+      const node = r.startContainer;
+      if (node.nodeType === 3) {
+        const text = node.textContent;
+        const pos = r.startOffset;
+        if (pos > 0 && text[pos-1] === '-') {
+          e.preventDefault();
+          document.execCommand('delete');
+          document.execCommand('insertText', false, '\u2014');
+          return;
+        }
+      }
+    }
+  }
+  // Tab inserts 4 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    document.execCommand('insertText', false, '    ');
+  }
+}
+
+function getCharBefore(sel) {
+  if (!sel.rangeCount) return '';
+  const r = sel.getRangeAt(0);
+  const node = r.startContainer;
+  if (node.nodeType === 3 && r.startOffset > 0) return node.textContent[r.startOffset - 1];
+  return '';
+}
+
+// ---- STATS ----
+function updateStats() {
+  const text = editor.innerText || '';
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const chars = text.length;
+  const read = Math.max(1, Math.ceil(words / 200));
+  document.getElementById('stat-words').textContent = words.toLocaleString() + ' word' + (words !== 1 ? 's' : '');
+  document.getElementById('stat-chars').textContent = chars.toLocaleString() + ' char' + (chars !== 1 ? 's' : '');
+  document.getElementById('stat-read').textContent = read + ' min read';
+  if (wordGoal > 0) {
+    const g = document.getElementById('stat-goal');
+    g.textContent = `Goal: ${words.toLocaleString()}/${wordGoal.toLocaleString()}`;
+    g.style.color = words >= wordGoal ? '#7AAF6A' : 'var(--text-muted)';
+  }
+}
+
+// ---- SAVE ----
+function scheduleSave() {
+  document.getElementById('save-dot').classList.remove('saved');
+  document.getElementById('save-label').textContent = 'Unsaved';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDoc, 1500);
+}
+
+function saveDoc() {
+  try {
+    const d = {
+      title: title.value,
+      content: editor.innerHTML,
+      font: currentFont,
+      size: document.getElementById('size-select').value,
+      dark: isDark,
+      goal: wordGoal,
+      color: currentColor,
+      saved: new Date().toISOString()
+    };
+    localStorage.setItem('quill-doc', JSON.stringify(d));
+    document.getElementById('save-dot').classList.add('saved');
+    const t = new Date();
+    document.getElementById('save-label').textContent = 'Saved ' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    document.getElementById('meta-saves').textContent = 'Last saved ' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  } catch(e) {}
+}
+
+// ---- FORMAT ----
+function fmt(cmd, val) {
+  editor.focus();
+  document.execCommand(cmd, false, val || null);
+  updateFormatState();
+}
+
+function updateFormatState() {
+  ['bold','italic','underline'].forEach(cmd => {
+    const btn = document.getElementById('btn-' + cmd);
+    if (btn) btn.classList.toggle('active', document.queryCommandState(cmd));
+  });
+}
+
+editor.addEventListener('keyup', updateFormatState);
+editor.addEventListener('mouseup', updateFormatState);
+
+function applyFont(font) {
+  currentFont = font;
+  editor.style.fontFamily = font;
+  scheduleSave();
+}
+
+function applyFontSize(size) {
+  editor.style.fontSize = size + 'px';
+  scheduleSave();
+}
+
+function applyPara(tag) {
+  editor.focus();
+  document.execCommand('formatBlock', false, '<' + tag + '>');
+}
+
+function applyColor(c) {
+  currentColor = c;
+  updateSwatch();
+  closeColorPicker();
+  fmt('foreColor', c);
+}
+
+function updateSwatch() {
+  document.getElementById('active-swatch').style.background = currentColor;
+  // update selected dots
+  document.querySelectorAll('.color-dot').forEach(d => {
+    d.classList.toggle('selected', d.style.background === currentColor);
+  });
+}
+
+function toggleColorPicker() {
+  document.getElementById('color-popup').classList.toggle('open');
+}
+function closeColorPicker() {
+  document.getElementById('color-popup').classList.remove('open');
+}
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('color-wrap').contains(e.target)) closeColorPicker();
+  if (!document.getElementById('ctx-menu').contains(e.target)) hideCtxMenu();
+});
+
+// ---- DARK MODE ----
+function toggleDark() {
+  isDark = !isDark;
+  document.documentElement.classList.toggle('dark', isDark);
+  toggleDarkIcons();
+  scheduleSave();
+}
+
+function toggleDarkIcons() {
+  document.getElementById('icon-moon').style.display = isDark ? 'none' : '';
+  document.getElementById('icon-sun').style.display = isDark ? '' : 'none';
+}
+
+// ---- FOCUS MODE ----
+function toggleFocusMode() {
+  focusMode = !focusMode;
+  document.body.classList.toggle('focus-mode', focusMode);
+  document.getElementById('btn-focus').classList.toggle('active', focusMode);
+  showNotif(focusMode ? 'Focus mode on — hover top to show toolbar' : 'Focus mode off');
+}
+
+// ---- TYPEWRITER MODE ----
+function toggleTypewriter() {
+  typewriterMode = !typewriterMode;
+  document.body.classList.toggle('typewriter', typewriterMode);
+  document.getElementById('btn-typewriter').classList.toggle('active', typewriterMode);
+  showNotif(typewriterMode ? 'Typewriter mode on' : 'Typewriter mode off');
+}
+
+// ---- SPELLCHECK ----
+let spellTimer = null;
+function toggleSpellcheck() {
+  spellcheckOn = !spellcheckOn;
+  document.getElementById('btn-spellcheck').classList.toggle('active', spellcheckOn);
+  if (!spellcheckOn) clearSpellHighlights();
+  else scheduleSpellCheck();
+  showNotif(spellcheckOn ? 'Spell check on' : 'Spell check off');
+}
+
+function scheduleSpellCheck() {
+  clearTimeout(spellTimer);
+  spellTimer = setTimeout(runSpellCheck, 1200);
+}
+
+// Common misspellings dict
+const misspellings = {
+  'teh':'the','adn':'and','recieve':'receive','beleive':'believe',
+  'occured':'occurred','seperate':'separate','definately':'definitely',
+  'accross':'across','noticable':'noticeable','existance':'existence',
+  'begining':'beginning','freind':'friend','writting':'writing',
+  'untill':'until','wich':'which','ther':'there','thier':'their',
+  'adress':'address','accomodate':'accommodate','woud':'would',
+  'coud':'could','shoud':'should','yuo':'you','hte':'the',
+  'foward':'forward','simlar':'similar','occassion':'occasion'
+};
+
+function runSpellCheck() {
+  if (!spellcheckOn) return;
+  // Walk text nodes, flag known misspellings
+  clearSpellHighlights();
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(node => {
+    const parent = node.parentNode;
+    if (!parent || parent.classList && (parent.classList.contains('spell-error') || parent.classList.contains('grammar-error'))) return;
+    const text = node.textContent;
+    const words = text.split(/(\b\w+\b)/);
+    if (!words.some(w => misspellings[w.toLowerCase()])) return;
+    const frag = document.createDocumentFragment();
+    words.forEach(w => {
+      const lw = w.toLowerCase();
+      if (misspellings[lw]) {
+        const span = document.createElement('span');
+        span.className = 'spell-error';
+        span.title = 'Did you mean: ' + misspellings[lw] + '?';
+        span.textContent = w;
+        span.onclick = () => { span.replaceWith(document.createTextNode(misspellings[lw])); showNotif('Corrected to "' + misspellings[lw] + '"'); };
+        frag.appendChild(span);
+      } else {
+        frag.appendChild(document.createTextNode(w));
+      }
+    });
+    parent.replaceChild(frag, node);
+  });
+}
+
+function clearSpellHighlights() {
+  editor.querySelectorAll('.spell-error, .grammar-error').forEach(el => {
+    el.replaceWith(document.createTextNode(el.textContent));
+  });
+}
+
+// ---- FIND & REPLACE ----
+function openFindReplace() {
+  document.getElementById('find-modal').classList.add('open');
+  setTimeout(() => document.getElementById('find-input').focus(), 50);
+}
+function closeFindReplace() {
+  document.getElementById('find-modal').classList.remove('open');
+}
+function replaceAll() {
+  const find = document.getElementById('find-input').value;
+  const rep = document.getElementById('replace-input').value;
+  if (!find) return;
+  const html = editor.innerHTML;
+  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const count = (html.match(new RegExp(escaped, 'gi')) || []).length;
+  editor.innerHTML = html.replace(new RegExp(escaped, 'gi'), rep);
+  showNotif(`Replaced ${count} instance${count !== 1 ? 's' : ''}`);
+  closeFindReplace();
+  scheduleSave();
+}
+function replaceOne() {
+  const find = document.getElementById('find-input').value;
+  const rep = document.getElementById('replace-input').value;
+  if (!find) return;
+  const html = editor.innerHTML;
+  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  editor.innerHTML = html.replace(new RegExp(escaped, 'i'), rep);
+  showNotif('Replaced 1 instance');
+  scheduleSave();
+}
+
+// ---- WORD GOAL ----
+function openGoalModal() {
+  document.getElementById('goal-input').value = wordGoal || 1000;
+  document.getElementById('goal-modal').classList.add('open');
+}
+function saveGoal() {
+  wordGoal = parseInt(document.getElementById('goal-input').value) || 0;
+  document.getElementById('stat-goal-wrap').style.display = wordGoal > 0 ? 'flex' : 'none';
+  document.getElementById('goal-modal').classList.remove('open');
+  updateStats();
+  scheduleSave();
+  showNotif(wordGoal > 0 ? `Goal set: ${wordGoal.toLocaleString()} words` : 'Goal cleared');
+}
+function updateGoalDisplay() {
+  if (wordGoal > 0) {
+    document.getElementById('stat-goal-wrap').style.display = 'flex';
+    document.getElementById('goal-input').value = wordGoal;
+  }
+}
+
+// ---- EXPORT ----
+function openExport() {
+  document.getElementById('export-modal').classList.add('open');
+}
+function exportTxt() {
+  download(title.value || 'document', '.txt', editor.innerText);
+}
+function exportHtml() {
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title.value}</title></head><body style="max-width:720px;margin:60px auto;font-family:Georgia,serif;font-size:18px;line-height:1.8;color:#2C2418"><h1>${title.value}</h1>${editor.innerHTML}</body></html>`;
+  download(title.value || 'document', '.html', html);
+}
+function exportMd() {
+  // Simple HTML→Markdown
+  let text = editor.innerHTML
+    .replace(/<h1[^>]*>(.*?)<\/h1>/gi,'# $1\n\n')
+    .replace(/<h2[^>]*>(.*?)<\/h2>/gi,'## $1\n\n')
+    .replace(/<h3[^>]*>(.*?)<\/h3>/gi,'### $1\n\n')
+    .replace(/<strong[^>]*>(.*?)<\/strong>/gi,'**$1**')
+    .replace(/<b[^>]*>(.*?)<\/b>/gi,'**$1**')
+    .replace(/<em[^>]*>(.*?)<\/em>/gi,'*$1*')
+    .replace(/<i[^>]*>(.*?)<\/i>/gi,'*$1*')
+    .replace(/<u[^>]*>(.*?)<\/u>/gi,'_$1_')
+    .replace(/<blockquote[^>]*>(.*?)<\/blockquote>/gi,'> $1\n')
+    .replace(/<br\s*\/?>/gi,'\n')
+    .replace(/<p[^>]*>(.*?)<\/p>/gi,'$1\n\n')
+    .replace(/<li[^>]*>(.*?)<\/li>/gi,'- $1\n')
+    .replace(/<[^>]+>/g,'')
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ');
+  download(title.value || 'document', '.md', '# ' + (title.value || 'Untitled') + '\n\n' + text);
+}
+function download(name, ext, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:'text/plain'}));
+  a.download = name + ext;
+  a.click();
+  document.getElementById('export-modal').classList.remove('open');
+  showNotif('Exported ' + name + ext);
+}
+
+// ---- CONTEXT MENU ----
+editor.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const menu = document.getElementById('ctx-menu');
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 200) + 'px';
+  menu.classList.add('open');
+});
+function hideCtxMenu() {
+  document.getElementById('ctx-menu').classList.remove('open');
+}
+
+// ---- NOTIFICATION ----
+let notifTimer;
+function showNotif(msg) {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => n.classList.remove('show'), 2200);
+}
+
+// ---- KEYBOARD SHORTCUTS ----
+document.addEventListener('keydown', e => {
+  if (e.key === 'F11') { e.preventDefault(); toggleFocusMode(); }
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); openFindReplace(); }
+    if (e.key === 's' || e.key === 'S') { e.preventDefault(); saveDoc(); showNotif('Document saved'); }
+  }
+  if (e.key === 'Escape') {
+    closeFindReplace();
+    document.getElementById('goal-modal').classList.remove('open');
+    document.getElementById('export-modal').classList.remove('open');
+    closeColorPicker();
+    hideCtxMenu();
+  }
+});
+
+// ---- CLOSE MODALS on outside click ----
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ---- AUTO-SAVE indicator on page hide ----
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveDoc();
+});
+
+// ---- CLICK OUTSIDE color popup ----
+document.addEventListener('mousedown', e => {
+  if (!document.getElementById('color-wrap').contains(e.target)) closeColorPicker();
+});
+</script>
+</body>
+</html>
